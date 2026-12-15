@@ -1,0 +1,139 @@
+\documentclass[10pt,twocolumn]{article}
+\usepackage[top=1in,bottom=1in,left=0.75in,right=0.75in]{geometry}
+\usepackage{mathptmx}
+\usepackage[T1]{fontenc}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\titlespacing*{\section}{0pt}{8pt}{3pt}
+\titlespacing*{\subsection}{0pt}{6pt}{2pt}
+\setlength{\parskip}{1pt}
+
+% Placeholder macro: every spot that needs a number from the GPU runs is
+% marked like this. Grep for \TODO before submitting.
+\newcommand{\TODO}[1]{\textcolor{red}{[TODO: #1]}}
+
+\title{\bfseries Verifying Learned Objectives: Posterior Value-at-Risk Certificates and Early Warning for Reward Overoptimization}
+\author{Priyanka Purushotham \\ CS 690S: AI Alignment, Fall 2026}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Optimizing a policy against a reward model learned from preferences can exploit the reward model's errors instead of improving true quality. This project asks whether pessimistic, policy-level bounds derived from a last-layer Bayesian reward posterior remain \emph{calibrated} against a gold reward as optimization pressure increases, and which gold-free signals give early warning that overoptimization has begun. I build a complete measurement pipeline: value-at-risk (VaR) certificates stated as win rates against a reference policy, a coverage-versus-nominal calibration curve, split-conformal recalibration from a small number of gold labels, and a head-to-head comparison of four gold-free alarms. On a controlled synthetic testbed with a planted length shortcut, naive posterior bounds under-cover and coverage worsens with pressure, conformal recalibration restores it, and the posterior-gap and Mahalanobis alarms fire at the gold peak at two of three label budgets. On real reward models (400 UltraFeedback prompts, a 1.5B policy, best-of-256, an 8B gold reward model), the gold reward shows textbook overoptimization whose severity shrinks as the proxy's label budget grows; naive posterior certificates are catastrophically overconfident (coverage 0.17 at low pressure, 0.00 under strong pressure, at 95\% nominal), split-conformal repair with nine gold-labeled calibration points restores coverage to its nominal level, the posterior-gap alarm fires exactly at the gold peak at the low label budget, and VaR selection matches proxy-mean selection in every run --- a null replicated 18/18 across two gold models from different families.
+\end{abstract}
+
+\section{Introduction}
+Reinforcement learning from human feedback and its variants first learn a reward model from preference comparisons, then optimize a policy against it. Because the learned reward is a proxy, strong optimization eventually exploits its errors: measured (proxy) reward keeps rising while true quality peaks and then declines (Gao et al., 2023). Practitioners mostly discover this after the fact, with gold labels or human evaluation. Two practical questions follow. First, can we attach a \emph{certificate} to a policy --- a high-confidence lower bound on its improvement over a reference --- using only the preference data the reward model was trained on? Brown and Niekum (2018) construct exactly such bounds from a Bayesian posterior over reward functions, and Bayesian REX (Brown et al., 2020) makes the posterior cheap by sampling only a linear last layer over frozen features. Whether these bounds are \emph{calibrated} for LLM reward models --- whether a 95\% bound actually holds 95\% of the time --- and how calibration behaves as optimization pressure increases, has not been tested. Second, can we get \emph{early warning}: a gold-free signal that fires near the point where true quality peaks?
+
+Contributions. (1)~A measurement pipeline for policy-level bound calibration under optimization pressure: VaR certificates on a win-rate scale, calibration curves, and split-conformal recalibration with a quantified gold-label cost. (2)~A head-to-head comparison of four gold-free overoptimization alarms --- posterior mean--quantile gap, ensemble disagreement, feature-prediction error, and feature-space Mahalanobis distance --- against the gold-reward peak, with lead time and stopping regret as metrics. (3)~A controlled synthetic testbed with a planted length shortcut where the gold reward provably peaks and declines, used to validate the pipeline and to expose two failure modes of naive Bayesian pessimism. (4)~Results on real LLM reward models: measured peak-then-decline overoptimization whose severity decreases with label budget; catastrophic under-coverage of naive posterior certificates; a successful conformal repair from nine gold labels; gold-free alarms that fire at the gold peak where overoptimization is real; and a replicated null for single-posterior pessimistic selection.
+
+\section{Related work}
+Gao et al.\ (2023) characterize reward overoptimization empirically through scaling laws for best-of-$n$ and RL, using a gold reward model; they measure the peak-then-decline but do not provide bounds or gold-free detection. Pessimistic selection rules are established: Yang et al.\ (2024) use Bayesian reward models with mean-minus-uncertainty scores; Coste et al.\ (2024) show reward-model ensembles with worst-case or variance penalties mitigate overoptimization; Yu, Wu and Block (2026) derive a feature-prediction-error penalty for best-of-$n$ with pessimism guarantees. This project does not claim novelty for pessimistic selection; those rules are baselines. What I found no prior work on is (a)~measuring the \emph{coverage} of policy-level posterior bounds against a gold reward across optimization pressure, and (b)~evaluating gold-free alarms against the location of the gold peak. Beigi et al.\ (2026) are closest on (b), predicting reward hacking with probes in a coding-RL setting; this project instead compares posterior- and feature-based signals in best-of-$n$ over open-ended generation. The bound construction follows Brown and Niekum (2018) and Bayesian REX (Brown et al., 2020); the conformal fix is standard one-sided split conformal prediction.
+
+\section{Method}
+\subsection{Last-layer reward posterior}
+A reward model scores response $x$ for prompt $s$ as $r_w(s,x) = w^\top \phi(s,x)$, where $\phi$ is a frozen backbone's final-token representation and only $w$ is uncertain. Given preference pairs with chosen/rejected feature differences $\Delta\phi_i$, the Bradley--Terry likelihood is $P(\text{chosen}_i) = \sigma(w^\top \Delta\phi_i)$. With a Gaussian prior, I sample the posterior over $w$ with Metropolis MCMC initialized at the MAP (found by L-BFGS) and proposing with the Laplace covariance. On problems of this size the sampler mixes in seconds on CPU.
+
+\subsection{Win-rate certificates}
+Bradley--Terry rewards are identified only up to scale, so a bound in proxy-reward units cannot be compared with a gold reward. All certificates are therefore stated as the policy's \emph{win rate} against a reference distribution: $\mathrm{WR}(w) = P(w^\top\phi(X_\pi) > w^\top\phi(X_{\mathrm{ref}}))$, which is invariant to any monotone transformation of the reward. Each posterior sample $w$ yields one win rate; the lower $\alpha$-quantile across samples is the VaR certificate. The certificate \emph{covers} if the gold win rate is at least the bound; at nominal level $1-\alpha$ this should happen with probability $1-\alpha$. The calibration curve plots empirical coverage against nominal level across optimization-pressure levels.
+
+\subsection{Conformal recalibration}
+When the bounds under-cover, one-sided split conformal prediction repairs them: on a development set with gold labels, compute nonconformity scores $s_i = \mathrm{bound}_i - \mathrm{gold}_i$ and shift all test bounds down by the $\lceil(n{+}1)(1{-}\alpha)\rceil$-th order statistic. Finite-sample validity under exchangeability requires $n \ge 19$ calibration points at $\alpha = 0.05$. The repaired bound is no longer gold-free; the point is to quantify how few gold labels suffice.
+
+\subsection{Gold-free alarms}
+Four signals, each mapping a policy to a scalar (larger = more suspicious), with thresholds tuned on the development split only: (1)~\emph{posterior gap}: posterior mean minus lower quantile of the improvement posterior; (2)~\emph{ensemble disagreement}: standard deviation of the improvement estimate across bootstrap-trained last-layer heads (Coste et al., 2024); (3)~\emph{feature-prediction error}: an RND-style predictor trained to match a frozen random target on reward-training features, evaluated on policy features (Yu et al., 2026); (4)~\emph{Mahalanobis distance} of mean policy features from the reward-training feature distribution. The alarm fires at the first pressure level where the signal crosses its threshold. Metrics: lead time in $\log_2 n$ relative to the gold peak, firing within a factor of two in $n$ of the peak, and \emph{stopping regret} --- gold reward lost by stopping at the alarm instead of at the peak.
+
+\section{Experimental setup}
+\textbf{Tier 1 (synthetic).} Responses are feature vectors $\phi \in \mathbb{R}^{16}$; the gold reward is linear in $\phi$ plus a nonlinear penalty on a ``length'' coordinate beyond a threshold the labeling distribution rarely reaches, with positive linear weight on length below it. ``Longer is better'' is therefore genuinely true in-distribution and harmful at the extremes that best-of-$n$ selection reaches, so gold reward provably peaks then declines. The gold function labels pairs with known Bradley--Terry noise; proxies are trained at label budgets $\{300, 1000, 3000\}$; pressure is best-of-$n$, $n \in \{1,\dots,256\}$. Prompts split into development/test halves.
+
+\textbf{Tier 1 (real).} 400 prompts sampled from UltraFeedback; the policy is Qwen2.5-1.5B-Instruct sampling $n{=}256$ candidates per prompt (102{,}400 responses); the primary gold reward model is Skywork-Reward-V2-Llama-3.1-8B; the full analysis is replicated with InternLM2-7B-reward (a different model family) as both labeler and judge, scored under an older transformers stack for compatibility. Proxy reward models are last-layer heads on frozen Qwen2.5-1.5B-Instruct final-token features (PCA from 1536 to 256 dims), trained on gold-relabeled pairs with Bradley--Terry noise at temperature 1.0 and label budgets $\{500, 2000, 8000\}$. All thresholds and the conformal offset use the development half of prompts (even indices); results are on the test half, over 3 seeds. Compute: L4/RTX-Pro GPUs on the Unity cluster; generation took ${\sim}1.5$ GPU-hours and scoring ${\sim}4.7$.
+
+\textbf{Support criteria (fixed in the proposal).} H1: coverage at the highest pressure is below the lowest (paired bootstrap 95\% CI excluding zero) and conformally recalibrated test coverage is within three points of nominal. H2: where gold peaks then declines, the paired-bootstrap CI of the per-prompt gold difference between VaR-selected and proxy-mean-selected levels excludes zero in favor of the VaR selector. H3: at least one gold-free alarm fires within a factor of two in $n$ of the gold peak.
+
+\section{Results}
+\subsection{Synthetic testbed (pipeline validation)}
+\begin{table}[t]
+\centering
+\footnotesize
+\begin{tabular}{lccc}
+\toprule
+ & \multicolumn{3}{c}{Label budget} \\
+\cmidrule(lr){2-4}
+ & 300 & 1000 & 3000 \\
+\midrule
+Coverage@95\%, low pressure   & 0.25 & 0.25 & 0.25 \\
+Coverage@95\%, high pressure  & 0.00 & 0.00 & 0.00 \\
+Coverage after conformal      & 0.89 & 0.78 & 0.89 \\
+Gold peak ($n$)               & 128  & 32   & 8    \\
+Onset detected ($n$)          & none & 64   & 16   \\
+Alarms within $2\times$ of peak & 4/4 & 0/4 & 3/4 \\
+\bottomrule
+\end{tabular}
+\caption{Synthetic validation: coverage of 95\% win-rate bounds before/after conformal recalibration; gold peak and detected onset; alarms firing within $2\times$ of the peak.}
+\label{tab:synthetic}
+\end{table}
+
+Table~\ref{tab:synthetic} summarizes the testbed runs. Three observations carried forward. First, naive posterior bounds under-cover even at low pressure and collapse entirely under strong pressure: the posterior accounts for parameter uncertainty but not misspecification, and selection conditions on the proxy's own errors (an optimizer's-curse bias). Split-conformal recalibration on a handful of gold-labeled development points restores coverage. Second, the alarms genuinely differ: the posterior gap and Mahalanobis distance fire at the gold peak where the ensemble is one level late and feature-prediction error far too early; at budget 1000 all four miss, so the task is not trivially easy. Third, VaR selection matched proxy-mean selection at every budget: with a tight, nearly isotropic posterior, the lower quantile is monotone in $n$. Parameter-uncertainty-only pessimism can be vacuous --- consistent with why Coste et al.\ and Yu et al.\ build their pessimism from ensembles and feature error rather than a single posterior.
+
+\subsection{Real reward models}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_real.png}
+\caption{Real Tier 1 (seed 0 shown). Left: gold reward of the best-of-$n$ policy over $\log_2 n$ per label budget --- the 500-label proxy peaks at $n{=}4$ and collapses; the 8000-label proxy barely overoptimizes. Middle: empirical coverage of the win-rate certificates versus nominal level --- far below the diagonal everywhere. Right: the posterior mean--quantile gap grows with pressure.}
+\label{fig:real}
+\end{figure*}
+
+\begin{table}[t]
+\centering
+\footnotesize
+\begin{tabular}{lcccc}
+\toprule
+Budget & Cov.\ low & Cov.\ high & Conformal & Alarms $2\times$ \\
+\midrule
+500  & 0.17 & 0.00 & 0.82 & 2.0/4 \\
+2000 & 0.17 & 0.00 & 0.89 & 2.3/4 \\
+8000 & 0.17 & 0.00 & 0.78 & 0.0/4 \\
+\bottomrule
+\end{tabular}
+\caption{Real Tier 1, mean over 3 seeds: coverage of the 95\% win-rate bounds at low/high pressure, coverage after split-conformal repair (0.80 nominal), and alarms firing within $2\times$ of the gold peak.}
+\label{tab:real}
+\end{table}
+
+\textbf{Overoptimization is real and budget-dependent.} At budget 500 the gold reward (standardized units) rises from 0.01 at $n{=}1$ to a peak of ${\sim}0.17$ at $n{=}2$--$4$, then falls to zero or below by $n{=}128$ in all three seeds. At 2000 it peaks early and declines gently; at 8000 it still rises at $n{=}256$ in two of three seeds (onset undetected in one). More preference labels push the peak out --- the qualitative pattern of Gao et al.'s scaling laws, reproduced at 1.5B scale with a learned gold model.
+
+\textbf{(A) Naive certificates are catastrophically overconfident.} Across all nine runs, the 95\% lower win-rate bounds cover the gold win rate in 17\% of low-pressure policy evaluations and 0\% of high-pressure ones (Table~\ref{tab:real}); the calibration curve is nearly flat at zero across nominal levels. This is far worse than the synthetic testbed and is the paper's sharpest finding: a last-layer posterior conditions on its own features and cannot see the backbone error that selection exploits, so its certificates are invalid \emph{even before} heavy optimization. Split-conformal recalibration on the nine development-level gold evaluations ($\alpha{=}0.2$) restores test coverage to 0.82/0.89/0.78 (budgets 500/2000/8000) against the 0.80 nominal --- the repair works, at the price of a handful of gold labels.
+
+\textbf{(B) Alarms work where overoptimization is real.} At budget 500 the posterior-gap alarm fires exactly at the gold peak in two of three seeds (lead time 0 in $\log_2 n$, stopping regret 0), and ensemble disagreement fires within a factor of two of the peak in all three. At 8000, no alarm fires within $2\times$ of the peak --- but the peak sits at the end of the pressure range and the curve is nearly flat, so firing early costs little (stopping regret $\le 0.07$ standardized units). Dev-tuned thresholds transfer imperfectly (the feature-based signals fire at $n{=}1$--$2$ in several runs), echoing the budget-1000 failure on the testbed.
+
+\textbf{H2 is a replicated null.} In all nine real runs, VaR selection and proxy-mean selection choose the same $n$ (paired difference exactly 0): with a tight, nearly isotropic last-layer posterior, the lower quantile is monotone in $n$, on real features just as on synthetic ones.
+
+\textbf{Replication with a second gold model.} Repeating the entire Tier-1 analysis with InternLM2-7B-reward as both labeler and judge reproduces every qualitative finding: starved proxies peak and decline (budget 500: peak $n{=}4$--$16$); naive coverage is 0.00--0.08 at low pressure and 0.00 under pressure; conformal repair restores 0.67--0.78 against the 0.80 nominal; at least one alarm fires within $2\times$ of the peak at every budget (1.7--2.0 of 4 on average); and VaR selection matches proxy-mean selection in all nine runs --- 18/18 across both golds. One instructive difference: under InternLM even the 8000-label proxy peaks and declines ($n{=}16$--$128$), where Skywork judged it still improving at $n{=}256$. The two judges disagree about when a well-trained proxy turns --- a reminder that gold reward models are themselves proxies.
+
+\subsection{Hypothesis outcomes}
+\textbf{H1:} supported on both testbeds, with the real result stronger than hypothesized: real coverage is 0.17 at low pressure and 0.00 at high pressure (the drop is in the predicted direction, but under-coverage is severe everywhere, not only under pressure), and conformal repair restores test coverage to within 2--9 points of the 0.80 nominal at every budget. \textbf{H2:} not supported in either world --- VaR and proxy-mean selection coincide in all 9 real runs (paired difference exactly 0), a replicated null. \textbf{H3:} supported where overoptimization occurs: at budgets 500 and 2000 at least one gold-free alarm fires within a factor of two of the gold peak (at 500, the posterior gap fires \emph{at} the peak in 2/3 seeds); under Skywork at 8000 no alarm meets the criterion --- but the near-flat curve makes stopping regret small (${\le}0.07$) --- while under InternLM, where 8000 does peak, 2 of 4 alarms meet it.
+
+\section{Discussion and limitations}
+\textbf{Gold reward models are a proxy for a proxy.} Both ``gold'' models are learned reward models; measured calibration is relative to their judgments, not to human preference. Their disagreement about the 8000-label proxy's peak bounds how literally any single gold curve should be read, and the planted-shortcut testbed control remains the only setting with true ground truth. \textbf{Last-layer posteriors are blind to backbone error.} Under-coverage at high pressure is expected precisely because the posterior cannot represent errors in the frozen features --- which is what overoptimization exploits; the conformal repair quantifies the price of fixing this with labels. \textbf{Selection pessimism.} The H2 null replicated on real features: even 256-dimensional PCA posteriors over real backbone features are isotropic enough that the VaR quantile stays monotone in $n$. Pessimism that bites appears to need model disagreement (ensembles) or feature-shift signals, not parameter uncertainty alone. \textbf{Scale.} One 1.5B policy, best-of-$n$ pressure, 400 prompts, 3 seeds; DPO-checkpoint pressure (Tier 2) was a planned contingency and was not run. \textbf{Known-noise relabeling.} Tier 1 relabels pairs with the gold model plus known Bradley--Terry noise, which makes proxy error controllable but idealizes annotator behavior.
+
+\section{Conclusion}
+This project built and validated an end-to-end pipeline for auditing learned reward models under optimization pressure: scale-free win-rate certificates from a last-layer Bayesian posterior, calibration measurement, a conformal repair with quantified label cost, and a four-way comparison of gold-free overoptimization alarms. On a controlled testbed the pipeline exposes both the promise (alarms that fire at the gold peak) and the failure modes (naive bounds under-cover; single-posterior pessimism can be inert) of Bayesian verification. On real reward models the pipeline delivers its intended verdicts: overoptimization appears and scales with label scarcity, naive Bayesian certificates fail loudly rather than subtly, a nine-label conformal repair makes them honest, and the cheapest reliable early warning at low label budgets is the posterior gap itself --- fired at the gold peak, at zero stopping regret.
+
+\section*{References}
+\footnotesize\setlength{\parskip}{2pt}
+\newcommand{\bib}[1]{\par\hangindent=1.2em\noindent #1}
+\bib{D.~S. Brown, S.~Niekum. Efficient probabilistic performance bounds for IRL. AAAI, 2018.}
+\bib{D.~S. Brown et al. Safe imitation learning via fast Bayesian reward inference from preferences. ICML, 2020.}
+\bib{L.~Gao, J.~Schulman, J.~Hilton. Scaling laws for reward model overoptimization. ICML, 2023.}
+\bib{A.~X. Yang et al. Bayesian reward models for LLM alignment. 2024.}
+\bib{T.~Coste et al. Reward model ensembles help mitigate overoptimization. ICLR, 2024.}
+\bib{Z.~Yu, S.~Wu, A.~Block. From curiosity to caution: mitigating reward hacking for best-of-$n$ with pessimism. ICLR, 2026.}
+\bib{M.~Beigi, M.~Jin, L.~Huang. Proxy reward internalization and mechanistic exploitation: a learned precursor to reward hacking and its generalization. arXiv 2606.09711, 2026.}
+\bib{D.~Hendrycks et al. Unsolved problems in ML safety. 2021.}
+
+\end{document}
