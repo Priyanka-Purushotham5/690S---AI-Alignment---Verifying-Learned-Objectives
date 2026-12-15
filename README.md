@@ -1,12 +1,12 @@
-# varcert — Posterior VaR Certificates and Early Warning for Reward Overoptimization
+# varcert - Posterior VaR Certificates and Early Warning for Reward Overoptimization
 
-CS 690S (AI Alignment) final project, Fall 2026 — Priyanka Purushotham.
+CS 690S (AI Alignment) final project, Fall 2026 - Priyanka Purushotham.
 
 When a policy is optimized against a learned reward model, it eventually exploits
 the model's errors instead of improving true quality (reward overoptimization).
 This project asks two questions: can the preference data behind a reward model
-also yield a *certificate* — a high-confidence lower bound on a policy's win rate
-over a reference — and can any *gold-free* signal warn near the point where true
+also yield a *certificate* - a high-confidence lower bound on a policy's win rate
+over a reference - and can any *gold-free* signal warn near the point where true
 quality peaks? Full write-up: `paper/paper.pdf`.
 
 ## Findings (details and tables in the paper)
@@ -20,7 +20,7 @@ quality peaks? Full write-up: `paper/paper.pdf`.
 - **The posterior mean–quantile gap is a free early-warning signal**: at the
   500-label budget it fires exactly at the gold peak (stopping regret 0).
 - **A replicated null (H2)**: VaR-pessimistic and proxy-mean selection agree in
-  18/18 runs across two gold model families — parameter uncertainty alone does
+  18/18 runs across two gold model families - parameter uncertainty alone does
   not induce caution.
 - All results replicate under a second gold reward model (InternLM2-7B) from a
   different family; the two golds disagree about the well-trained proxy's peak,
