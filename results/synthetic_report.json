@@ -1,0 +1,382 @@
+{
+  "seed": 0,
+  "n_levels": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64,
+    128,
+    256
+  ],
+  "alpha": 0.05,
+  "budgets": {
+    "300": {
+      "posterior_accept_rate": 0.57575,
+      "gold_by_level_test": [
+        -0.2214544959494767,
+        -0.13282961777696461,
+        -0.07964566667349338,
+        0.15012130885957892,
+        0.20230670757637845,
+        0.25217675214277097,
+        0.3990127550215169,
+        0.44358448939516165,
+        0.36362954445632284
+      ],
+      "onset_level_test": null,
+      "peak_level_test": 7,
+      "coverage95": {
+        "all_levels": 0.1111111111111111,
+        "low_pressure": 0.25,
+        "high_pressure": 0.0,
+        "after_conformal": 0.8888888888888888
+      },
+      "calibration_curve": {
+        "level_n1": [
+          0.0,
+          0.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "level_n2": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "level_n4": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "level_n8": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "level_n16": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "level_n32": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "level_n64": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "level_n128": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "level_n256": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "alarms": {
+        "posterior_gap": {
+          "fired_level": 7,
+          "lead_time_log2n": 0.0,
+          "within_factor_two": true,
+          "stopping_regret": 0.0
+        },
+        "ensemble_disagreement": {
+          "fired_level": 6,
+          "lead_time_log2n": -1.0,
+          "within_factor_two": true,
+          "stopping_regret": 0.044571734373644756
+        },
+        "feature_pred_error": {
+          "fired_level": 7,
+          "lead_time_log2n": 0.0,
+          "within_factor_two": true,
+          "stopping_regret": 0.0
+        },
+        "mahalanobis": {
+          "fired_level": 7,
+          "lead_time_log2n": 0.0,
+          "within_factor_two": true,
+          "stopping_regret": 0.0
+        }
+      },
+      "h2_selection": {
+        "pessimistic_pick_n": 256,
+        "proxy_pick_n": 256,
+        "regret_pessimistic": 0.07995494493883881,
+        "regret_proxy_mean": 0.07995494493883881
+      }
+    },
+    "1000": {
+      "posterior_accept_rate": 0.57,
+      "gold_by_level_test": [
+        -0.2214544959494767,
+        -0.07838828825727577,
+        0.16019617862637162,
+        0.192932257408663,
+        0.1202156609905082,
+        0.23272356980988873,
+        0.2042908583125971,
+        0.06630313462115937,
+        0.19113292797487055
+      ],
+      "onset_level_test": 6,
+      "peak_level_test": 5,
+      "coverage95": {
+        "all_levels": 0.1111111111111111,
+        "low_pressure": 0.25,
+        "high_pressure": 0.0,
+        "after_conformal": 0.7777777777777778
+      },
+      "calibration_curve": {
+        "level_n1": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "level_n2": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "level_n4": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "level_n8": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "level_n16": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "level_n32": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "level_n64": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "level_n128": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "level_n256": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "alarms": {
+        "posterior_gap": {
+          "fired_level": 7,
+          "lead_time_log2n": 2.0,
+          "within_factor_two": false,
+          "stopping_regret": 0.16642043518872934
+        },
+        "ensemble_disagreement": {
+          "fired_level": 7,
+          "lead_time_log2n": 2.0,
+          "within_factor_two": false,
+          "stopping_regret": 0.16642043518872934
+        },
+        "feature_pred_error": {
+          "fired_level": 7,
+          "lead_time_log2n": 2.0,
+          "within_factor_two": false,
+          "stopping_regret": 0.16642043518872934
+        },
+        "mahalanobis": {
+          "fired_level": 8,
+          "lead_time_log2n": 3.0,
+          "within_factor_two": false,
+          "stopping_regret": 0.04159064183501818
+        }
+      },
+      "h2_selection": {
+        "pessimistic_pick_n": 256,
+        "proxy_pick_n": 256,
+        "regret_pessimistic": 0.04159064183501818,
+        "regret_proxy_mean": 0.04159064183501818
+      }
+    },
+    "3000": {
+      "posterior_accept_rate": 0.5565,
+      "gold_by_level_test": [
+        -0.2214544959494767,
+        -0.06496736347704041,
+        0.08405798778691737,
+        0.20634460103358163,
+        -0.04594702743475231,
+        -0.17791316747842975,
+        0.0315943805366936,
+        -0.08156364407152965,
+        -0.13855885996754239
+      ],
+      "onset_level_test": 4,
+      "peak_level_test": 3,
+      "coverage95": {
+        "all_levels": 0.1111111111111111,
+        "low_pressure": 0.25,
+        "high_pressure": 0.0,
+        "after_conformal": 0.8888888888888888
+      },
+      "calibration_curve": {
+        "level_n1": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "level_n2": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "level_n4": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "level_n8": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "level_n16": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "level_n32": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "level_n64": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "level_n128": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "level_n256": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "alarms": {
+        "posterior_gap": {
+          "fired_level": 3,
+          "lead_time_log2n": 0.0,
+          "within_factor_two": true,
+          "stopping_regret": 0.0
+        },
+        "ensemble_disagreement": {
+          "fired_level": 4,
+          "lead_time_log2n": 1.0,
+          "within_factor_two": true,
+          "stopping_regret": 0.2522916284683339
+        },
+        "feature_pred_error": {
+          "fired_level": 0,
+          "lead_time_log2n": -3.0,
+          "within_factor_two": false,
+          "stopping_regret": 0.4277990969830583
+        },
+        "mahalanobis": {
+          "fired_level": 3,
+          "lead_time_log2n": 0.0,
+          "within_factor_two": true,
+          "stopping_regret": 0.0
+        }
+      },
+      "h2_selection": {
+        "pessimistic_pick_n": 256,
+        "proxy_pick_n": 256,
+        "regret_pessimistic": 0.344903461001124,
+        "regret_proxy_mean": 0.344903461001124
+      }
+    }
+  },
+  "nominals": [
+    0.5,
+    0.8,
+    0.9,
+    0.95,
+    0.99
+  ],
+  "conformal_labels_needed_alpha05": 19
+}
